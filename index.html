@@ -36,7 +36,7 @@ button:disabled{opacity:.35;cursor:default}
 .hid{display:none}
 </style></head><body>
 <h1>Tombola</h1>
-<div class="tabs"><button id="t1" class="on">Tabellone</button><button id="t2">Cartella</button></div>
+<div class="tabs"><button id="t1" class="on">Tabellone</button><button id="t2">Cartella</button><button id="snd">🔊 Suoni</button></div>
 
 <section id="v1">
  <div class="last"><div class="deco">NUMERO<b>▶</b></div><div class="num" id="ln">–</div><div class="deco">ESTRATTO<b>◀</b></div></div>
@@ -57,7 +57,7 @@ button:disabled{opacity:.35;cursor:default}
 <script>
 const NAMES={2:'Ambo',3:'Terna',4:'Quaterna',5:'Cinquina',15:'Tombola'};
 const $=id=>document.getElementById(id);
-let S={ext:[],claims:{},hl:{},card:null,marks:[],cclaims:{},chl:{}};
+let S={ext:[],claims:{},hl:{},card:null,marks:[],cclaims:{},chl:{},snd:true};
 try{const t=localStorage.getItem('tombola2');if(t)S=Object.assign(S,JSON.parse(t))}catch(e){}
 function save(){try{localStorage.setItem('tombola2',JSON.stringify(S))}catch(e){}}
 const lg=[2,3,4,5,15].map(k=>`<span class="chip p${k}" data-k="${k}">${NAMES[k]}</span>`).join('');
@@ -65,6 +65,46 @@ $('lg1').innerHTML=lg;$('lg2').innerHTML=lg;
 
 function tab(n){$('v1').classList.toggle('hid',n!=1);$('v2').classList.toggle('hid',n!=2);$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2)}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+
+// ---- Suoni (generati dal browser, nessun file esterno)
+let ac=null,seq=0;
+function ctx(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();return ac}
+function tone(f,t0,d,type,g){
+  const a=ctx();if(!a)return;
+  const o=a.createOscillator(),v=a.createGain(),t=a.currentTime+t0;
+  o.type=type||'sine';o.frequency.value=f;
+  v.gain.setValueAtTime(0.0001,t);v.gain.linearRampToValueAtTime(g||.15,t+.01);v.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(v);v.connect(a.destination);o.start(t);o.stop(t+d+.05);
+}
+function tinkle(){[1568,2093,1760,2637,2349,3136,2794].forEach((f,i)=>tone(f,i*.07,.4,'sine',.1))}
+function fanfare(){
+  [523,659,784].forEach((f,i)=>tone(f,i*.13,.22,'triangle',.18));
+  [523,659,784,1047].forEach(f=>tone(f,.4,.6,'triangle',.13));
+}
+function say(txt,cb){
+  let done=false;const fin=()=>{if(!done){done=true;cb&&cb()}};
+  if(!('speechSynthesis' in window)){setTimeout(fin,500);return}
+  try{
+    const u=new SpeechSynthesisUtterance(txt);u.lang='it-IT';u.rate=.95;
+    u.onend=fin;u.onerror=fin;setTimeout(fin,5000);
+    speechSynthesis.cancel();speechSynthesis.speak(u);
+  }catch(e){fin()}
+}
+function prizeSound(prizes,my){
+  fanfare();setTimeout(()=>{if(my===seq)say(prizes.join(' e '))},1000);
+}
+function announce(n,prizes){
+  if(!S.snd)return;
+  const my=++seq;tinkle();
+  setTimeout(()=>{if(my!==seq)return;say(String(n),()=>{if(my===seq&&prizes.length)prizeSound(prizes,my)})},850);
+}
+function updSnd(){$('snd').textContent=S.snd?'🔊 Suoni':'🔇 Muto'}
+$('snd').onclick=()=>{
+  S.snd=!S.snd;updSnd();save();
+  if(S.snd){tone(880,0,.15,'sine',.12);tone(1320,.1,.2,'sine',.12)}
+  else{seq++;try{speechSynthesis.cancel()}catch(e){}}
+};
+updSnd();
 
 // Ogni premio si assegna solo la prima volta: salva i numeri che lo hanno ottenuto
 function claim(groups,isOn,claims){
@@ -107,6 +147,7 @@ $('ex').onclick=()=>{
   S.ext.push(rest[Math.floor(Math.random()*rest.length)]);
   const r=claim(blocks,isExt,S.claims);S.hl=r.hl;const nw=r.nw;
   $('mg').textContent=nw.length?nw.join(' e ')+'!':'';
+  announce(S.ext[S.ext.length-1],nw);
   drawBoard();save();
 };
 // conferma sullo stesso tasto (senza popup); se non c'è nulla da perdere agisce subito
@@ -161,6 +202,7 @@ $('cd').onclick=e=>{
   const i=S.marks.indexOf(n);i<0?S.marks.push(n):S.marks.splice(i,1);
   const r=claim([S.card],isMk,S.cclaims);S.chl=r.hl;const nw=r.nw;
   $('mg2').textContent=nw.length?nw.join(' e ')+'!':'';
+  if(nw.length&&S.snd)prizeSound(nw,++seq);
   drawCard();save();
 };
 ask('gen','Nuova cartella',()=>{S.card=genCard();S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()},()=>!!S.card);
