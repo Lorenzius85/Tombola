@@ -6,12 +6,12 @@
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--p2:#ffe066;--p3:#ffb86b;--p4:#8ce99a;--p5:#74c0fc;--p15:#ff8787}
 *{box-sizing:border-box}
 body{margin:0 auto;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;padding:8px;max-width:900px}
-h1{font-size:18px;margin:2px 0 8px}
-.tabs{display:flex;gap:6px;margin-bottom:8px}
+h1{font-size:22px;margin:2px 0 8px;text-align:center}
+.tabs{display:flex;gap:6px;margin-bottom:8px;justify-content:center}
 button{font:inherit;font-size:14px;border:2px solid #000;background:#fff;color:#000;padding:6px 10px;border-radius:6px;cursor:pointer}
 button.on{background:#000;color:#fff}
 button:disabled{opacity:.35;cursor:default}
-.big{font-size:16px;font-weight:bold;padding:8px 20px}
+.big{font-size:22px;font-weight:bold;padding:14px 44px}
 .legend{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
 .chip{border:1.5px solid #000;border-radius:14px;padding:1px 8px;font-size:12px;opacity:.4}
 .chip.got{opacity:1;font-weight:bold}
@@ -29,26 +29,26 @@ button:disabled{opacity:.35;cursor:default}
 .card{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;border:2px solid #000;padding:3px;border-radius:6px;margin:8px 0}
 .card .c{font-size:clamp(12px,4vw,24px);aspect-ratio:auto;height:clamp(34px,9.5vw,60px);border:1px solid #000;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .card .c.e{border:1px dashed #ccc;cursor:default;background:#fafafa}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;justify-content:center;align-items:center}
 .msg{font-weight:bold;min-height:20px;font-size:14px}
 .hid{display:none}
 </style></head><body>
 <h1>Tombola</h1>
-<div class="tabs"><button id="t1" class="on">Estrazione</button><button id="t2">Cartella</button></div>
+<div class="tabs"><button id="t1" class="on">Tabellone</button><button id="t2">Cartella</button></div>
 
 <section id="v1">
- <div class="row"><button class="big" id="ex">Estrai</button><button id="rs">Nuova partita</button></div>
  <div class="last"><div class="num" id="ln">–</div><div class="prev" id="pv">Nessun numero estratto</div></div>
  <div class="msg" id="mg"></div>
  <div class="legend" id="lg1"></div>
  <div class="board" id="bd"></div>
+ <div class="row"><button class="big" id="ex">Estrai</button><button id="rs">Ripristina tabellone</button></div>
 </section>
 
 <section id="v2" class="hid">
- <div class="row"><button id="gen">Nuova cartella</button><button id="clr">Ripristina</button></div>
  <div class="msg" id="mg2"></div>
  <div class="legend" id="lg2"></div>
  <div class="card" id="cd"></div>
+ <div class="row"><button id="gen">Nuova cartella</button><button id="clr">Ripristina cartella</button></div>
 </section>
 
 <script>
@@ -106,11 +106,17 @@ $('ex').onclick=()=>{
   $('mg').textContent=nw.length?nw.join(' e ')+'!':'';
   drawBoard();save();
 };
-let armed=false;
-$('rs').onclick=()=>{
-  if(!armed){armed=true;$('rs').textContent='Conferma azzeramento';setTimeout(()=>{armed=false;$('rs').textContent='Nuova partita'},3000);return}
-  armed=false;$('rs').textContent='Nuova partita';S.ext=[];S.claims={};S.hl={};$('mg').textContent='';drawBoard();save();
-};
+// conferma sullo stesso tasto (senza popup); se non c'è nulla da perdere agisce subito
+function ask(id,label,fn,needs){
+  const b=$(id);let t=null;
+  b.onclick=()=>{
+    if(t){clearTimeout(t);t=null;b.textContent=label;b.classList.remove('on');fn();return}
+    if(needs&&!needs()){fn();return}
+    b.textContent='Confermi?';b.classList.add('on');
+    t=setTimeout(()=>{t=null;b.textContent=label;b.classList.remove('on')},3000);
+  };
+}
+ask('rs','Ripristina tabellone',()=>{S.ext=[];S.claims={};S.hl={};$('mg').textContent='';drawBoard();save()},()=>S.ext.length>0);
 
 // ---- Cartella
 function genCard(){
@@ -154,8 +160,8 @@ $('cd').onclick=e=>{
   $('mg2').textContent=nw.length?nw.join(' e ')+'!':'';
   drawCard();save();
 };
-$('gen').onclick=()=>{S.card=genCard();S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()};
-$('clr').onclick=()=>{S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()};
+ask('gen','Nuova cartella',()=>{S.card=genCard();S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()},()=>!!S.card);
+ask('clr','Ripristina cartella',()=>{S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()},()=>S.marks.length>0);
 
 drawBoard();drawCard();
 </script></body></html>
