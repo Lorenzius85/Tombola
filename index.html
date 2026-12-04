@@ -16,9 +16,11 @@ button:disabled{opacity:.35;cursor:default}
 .chip{border:1.5px solid #000;border-radius:14px;padding:1px 8px;font-size:12px;opacity:.4}
 .chip.got{opacity:1;font-weight:bold}
 .p2{background:var(--p2)}.p3{background:var(--p3)}.p4{background:var(--p4)}.p5{background:var(--p5)}.p15{background:var(--p15)}
-.last{display:flex;align-items:center;gap:10px;margin:6px 0}
-.num{font-size:36px;font-weight:bold;min-width:68px;text-align:center;border:2px solid #000;border-radius:8px;padding:0 6px}
-.prev{font-size:13px}
+.last{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0 4px}
+.num{font-size:64px;line-height:1.1;font-weight:bold;min-width:110px;text-align:center;border:4px solid #000;border-radius:14px;padding:4px 14px;background:#fff;color:#000}
+.deco{font-size:11px;font-weight:bold;letter-spacing:1px;text-align:center;line-height:1.4;min-width:62px}
+.deco b{display:block;font-size:20px;letter-spacing:0}
+.prev{font-size:13px;text-align:center;margin-bottom:6px}
 .board{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 @media(min-width:620px){.board{grid-template-columns:repeat(3,1fr);gap:10px}}
 .blk{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;border:2px solid #000;padding:1px;border-radius:5px}
@@ -37,7 +39,8 @@ button:disabled{opacity:.35;cursor:default}
 <div class="tabs"><button id="t1" class="on">Tabellone</button><button id="t2">Cartella</button></div>
 
 <section id="v1">
- <div class="last"><div class="num" id="ln">–</div><div class="prev" id="pv">Nessun numero estratto</div></div>
+ <div class="last"><div class="deco">NUMERO<b>▶</b></div><div class="num" id="ln">–</div><div class="deco">ESTRATTO<b>◀</b></div></div>
+ <div class="prev" id="pv">Estratti 0/90</div>
  <div class="msg" id="mg"></div>
  <div class="legend" id="lg1"></div>
  <div class="board" id="bd"></div>
@@ -95,7 +98,7 @@ function drawBoard(){
   chips($('lg1'),S.claims);
   const last=S.ext[S.ext.length-1];
   $('ln').textContent=last||'–';
-  $('pv').textContent=S.ext.length?('Estratti '+S.ext.length+'/90 · Prima: '+(S.ext.slice(-6,-1).reverse().join(', ')||'–')):'Nessun numero estratto';
+  $('pv').textContent='Estratti '+S.ext.length+'/90'+(S.ext.length>1?' · Ultimi numeri: '+S.ext.slice(-6,-1).reverse().join(', '):'');
   $('ex').disabled=S.ext.length>=90;
 }
 $('ex').onclick=()=>{
