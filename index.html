@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tombola</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--p2:#ffe066;--p3:#ffb86b;--p4:#8ce99a;--p5:#74c0fc;--p15:#ff8787}
+*{box-sizing:border-box}
+body{margin:0 auto;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;padding:8px;max-width:900px}
+h1{font-size:18px;margin:2px 0 8px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+button{font:inherit;font-size:14px;border:2px solid #000;background:#fff;color:#000;padding:6px 10px;border-radius:6px;cursor:pointer}
+button.on{background:#000;color:#fff}
+button:disabled{opacity:.35;cursor:default}
+.big{font-size:16px;font-weight:bold;padding:8px 20px}
+.legend{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.chip{border:1.5px solid #000;border-radius:14px;padding:1px 8px;font-size:12px;opacity:.4}
+.chip.got{opacity:1;font-weight:bold}
+.p2{background:var(--p2)}.p3{background:var(--p3)}.p4{background:var(--p4)}.p5{background:var(--p5)}.p15{background:var(--p15)}
+.last{display:flex;align-items:center;gap:10px;margin:6px 0}
+.num{font-size:36px;font-weight:bold;min-width:68px;text-align:center;border:2px solid #000;border-radius:8px;padding:0 6px}
+.prev{font-size:13px}
+.board{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+@media(min-width:620px){.board{grid-template-columns:repeat(3,1fr);gap:10px}}
+.blk{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;border:2px solid #000;padding:1px;border-radius:5px}
+.c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:1px solid #bbb;font-size:12px;border-radius:3px;user-select:none}
+@media(min-width:620px){.c{font-size:15px}}
+.c.x{background:#aaa;font-weight:bold;border-color:#000}
+.c.x.p2{background:var(--p2)}.c.x.p3{background:var(--p3)}.c.x.p4{background:var(--p4)}.c.x.p5{background:var(--p5)}.c.x.p15{background:var(--p15)}
+.card{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;border:2px solid #000;padding:3px;border-radius:6px;margin:8px 0}
+.card .c{font-size:clamp(12px,4vw,24px);aspect-ratio:auto;height:clamp(34px,9.5vw,60px);border:1px solid #000;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.card .c.e{border:1px dashed #ccc;cursor:default;background:#fafafa}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.msg{font-weight:bold;min-height:20px;font-size:14px}
+.hid{display:none}
+</style></head><body>
+<h1>Tombola</h1>
+<div class="tabs"><button id="t1" class="on">Estrazione</button><button id="t2">Cartella</button></div>
+
+<section id="v1">
+ <div class="row"><button class="big" id="ex">Estrai</button><button id="rs">Nuova partita</button></div>
+ <div class="last"><div class="num" id="ln">–</div><div class="prev" id="pv">Nessun numero estratto</div></div>
+ <div class="msg" id="mg"></div>
+ <div class="legend" id="lg1"></div>
+ <div class="board" id="bd"></div>
+</section>
+
+<section id="v2" class="hid">
+ <div class="row"><button id="gen">Nuova cartella</button><button id="clr">Ripristina</button></div>
+ <div class="msg" id="mg2"></div>
+ <div class="legend" id="lg2"></div>
+ <div class="card" id="cd"></div>
+</section>
+
+<script>
+const NAMES={2:'Ambo',3:'Terna',4:'Quaterna',5:'Cinquina',15:'Tombola'};
+const $=id=>document.getElementById(id);
+let S={ext:[],claims:{},hl:{},card:null,marks:[],cclaims:{},chl:{}};
+try{const t=localStorage.getItem('tombola2');if(t)S=Object.assign(S,JSON.parse(t))}catch(e){}
+function save(){try{localStorage.setItem('tombola2',JSON.stringify(S))}catch(e){}}
+const lg=[2,3,4,5,15].map(k=>`<span class="chip p${k}" data-k="${k}">${NAMES[k]}</span>`).join('');
+$('lg1').innerHTML=lg;$('lg2').innerHTML=lg;
+
+function tab(n){$('v1').classList.toggle('hid',n!=1);$('v2').classList.toggle('hid',n!=2);$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2)}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+
+// Ogni premio si assegna solo la prima volta: salva i numeri che lo hanno ottenuto
+function claim(groups,isOn,claims){
+  const nw=[],hl={};
+  const add=(l,nums)=>{claims[l]={nums:nums.slice()};nw.push(NAMES[l]);nums.forEach(n=>{hl[n]=Math.max(hl[n]||0,l)})};
+  groups.forEach(rows=>{
+    rows.forEach(r=>{
+      const on=r.filter(n=>n&&isOn(n));
+      for(let l=2;l<=5;l++)if(on.length>=l&&!claims[l])add(l,on);
+    });
+    const all=[].concat(...rows).filter(n=>n);
+    if(!claims[15]&&all.length&&all.every(isOn))add(15,all);
+  });
+  return {nw,hl};
+}
+function colors(claims,isOn){
+  const o={};
+  [2,3,4,5,15].forEach(l=>{const c=claims[l];if(c)c.nums.forEach(n=>{if(isOn(n))o[n]=l})});
+  return o;
+}
+function chips(el,claims){el.querySelectorAll('.chip').forEach(c=>c.classList.toggle('got',!!claims[c.dataset.k]))}
+
+// ---- Estrazione
+const blocks=[];
+for(let b=0;b<6;b++){const rows=[];for(let r=0;r<3;r++)rows.push([0,1,2,3,4].map(i=>b*15+r*5+i+1));blocks.push(rows)}
+const isExt=n=>S.ext.includes(n);
+function drawBoard(){
+  const col=S.hl||{};
+  $('bd').innerHTML=blocks.map(rows=>'<div class="blk">'+[].concat(...rows).map(n=>
+    `<div class="c ${isExt(n)?'x':''} ${col[n]?'p'+col[n]:''}">${n}</div>`).join('')+'</div>').join('');
+  chips($('lg1'),S.claims);
+  const last=S.ext[S.ext.length-1];
+  $('ln').textContent=last||'–';
+  $('pv').textContent=S.ext.length?('Estratti '+S.ext.length+'/90 · Prima: '+(S.ext.slice(-6,-1).reverse().join(', ')||'–')):'Nessun numero estratto';
+  $('ex').disabled=S.ext.length>=90;
+}
+$('ex').onclick=()=>{
+  const rest=[];for(let i=1;i<=90;i++)if(!isExt(i))rest.push(i);
+  if(!rest.length)return;
+  S.ext.push(rest[Math.floor(Math.random()*rest.length)]);
+  const r=claim(blocks,isExt,S.claims);S.hl=r.hl;const nw=r.nw;
+  $('mg').textContent=nw.length?nw.join(' e ')+'!':'';
+  drawBoard();save();
+};
+let armed=false;
+$('rs').onclick=()=>{
+  if(!armed){armed=true;$('rs').textContent='Conferma azzeramento';setTimeout(()=>{armed=false;$('rs').textContent='Nuova partita'},3000);return}
+  armed=false;$('rs').textContent='Nuova partita';S.ext=[];S.claims={};S.hl={};$('mg').textContent='';drawBoard();save();
+};
+
+// ---- Cartella
+function genCard(){
+  for(let t=0;t<1000;t++){
+    const cnt=Array(9).fill(1);let extra=6;
+    while(extra){const j=Math.floor(Math.random()*9);if(cnt[j]<3){cnt[j]++;extra--}}
+    const cap=[5,5,5],grid=[[],[],[]];
+    const cols=[...Array(9).keys()].sort((a,b)=>cnt[b]-cnt[a]||Math.random()-.5);
+    let ok=true;
+    for(const j of cols){
+      const rows=[0,1,2].filter(r=>cap[r]>0).sort((a,b)=>cap[b]-cap[a]||Math.random()-.5).slice(0,cnt[j]);
+      if(rows.length<cnt[j]){ok=false;break}
+      rows.forEach(r=>{cap[r]--;grid[r][j]=1});
+    }
+    if(!ok||cap.some(c=>c))continue;
+    const card=[[],[],[]];
+    for(let j=0;j<9;j++){
+      const lo=j==0?1:j*10,hi=j==8?90:j*10+9,pool=[];
+      for(let n=lo;n<=hi;n++)pool.push(n);
+      pool.sort(()=>Math.random()-.5);
+      const pick=pool.slice(0,cnt[j]).sort((a,b)=>a-b);
+      let k=0;for(let r=0;r<3;r++)card[r][j]=grid[r][j]?pick[k++]:0;
+    }
+    return card;
+  }
+}
+const isMk=n=>S.marks.includes(n);
+function drawCard(){
+  if(!S.card){$('cd').innerHTML='<div style="grid-column:1/-1;padding:16px;text-align:center">Premi «Nuova cartella» per generarne una.</div>';chips($('lg2'),{});return}
+  const col={};Object.keys(S.chl||{}).forEach(n=>{if(isMk(+n))col[n]=S.chl[n]});
+  $('cd').innerHTML=S.card.map(r=>r.map(n=>{
+    if(!n)return '<div class="c e"></div>';
+    const m=isMk(n);
+    return `<div class="c ${col[n]?'p'+col[n]:''}" style="${m&&!col[n]?'background:#aaa;font-weight:bold':''}" data-n="${n}">${n}</div>`}).join('')).join('');
+  chips($('lg2'),S.cclaims);
+}
+$('cd').onclick=e=>{
+  const n=+e.target.dataset.n;if(!n)return;
+  const i=S.marks.indexOf(n);i<0?S.marks.push(n):S.marks.splice(i,1);
+  const r=claim([S.card],isMk,S.cclaims);S.chl=r.hl;const nw=r.nw;
+  $('mg2').textContent=nw.length?nw.join(' e ')+'!':'';
+  drawCard();save();
+};
+$('gen').onclick=()=>{S.card=genCard();S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()};
+$('clr').onclick=()=>{S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()};
+
+drawBoard();drawCard();
+</script></body></html>
