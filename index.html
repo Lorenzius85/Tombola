@@ -7,12 +7,14 @@
 *{box-sizing:border-box}
 body{margin:0 auto;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;padding:8px;max-width:900px}
 h1{font-size:22px;margin:2px 0 8px;text-align:center}
+.t2 h1{display:none}
 .tabs{display:flex;gap:6px;margin-bottom:8px;justify-content:center}
+.t2 .tabs{margin-bottom:0}
 button{font:inherit;font-size:14px;border:2px solid #000;background:#fff;color:#000;padding:6px 10px;border-radius:6px;cursor:pointer}
 button.on{background:#000;color:#fff}
 button:disabled{opacity:.35;cursor:default}
 .big{font-size:22px;font-weight:bold;padding:14px 44px}
-.legend{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.legend{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;justify-content:center}
 .chip{border:1.5px solid #000;border-radius:14px;padding:1px 8px;font-size:12px;opacity:.4}
 .chip.got{opacity:1;font-weight:bold}
 .p2{background:var(--p2)}.p3{background:var(--p3)}.p4{background:var(--p4)}.p5{background:var(--p5)}.p15{background:var(--p15)}
@@ -28,10 +30,15 @@ button:disabled{opacity:.35;cursor:default}
 @media(min-width:620px){.c{font-size:15px}}
 .c.x{background:#aaa;font-weight:bold;border-color:#000}
 .c.x.p2{background:var(--p2)}.c.x.p3{background:var(--p3)}.c.x.p4{background:var(--p4)}.c.x.p5{background:var(--p5)}.c.x.p15{background:var(--p15)}
-.card{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;border:2px solid #000;padding:3px;border-radius:6px;margin:8px 0}
+.cw{margin:3px 0}
+.cw .legend{margin:2px 0}
+.cw .chip{font-size:11px;padding:0 7px}
+.card{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;border:2px solid #000;padding:3px;border-radius:6px}
 .card .c{font-size:clamp(12px,4vw,24px);aspect-ratio:auto;height:clamp(34px,9.5vw,60px);border:1px solid #000;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .card .c.e{border:1px dashed #ccc;cursor:default;background:#fafafa}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;justify-content:center;align-items:center}
+#v2 .row{margin:6px 0;gap:6px}
+#v2 .row button{font-size:13px;padding:6px 8px}
 .msg{font-weight:bold;min-height:20px;font-size:14px}
 .hid{display:none}
 </style></head><body>
@@ -48,26 +55,27 @@ button:disabled{opacity:.35;cursor:default}
 </section>
 
 <section id="v2" class="hid">
- <div class="msg" id="mg2"></div>
- <div class="legend" id="lg2"></div>
- <div class="card" id="cd"></div>
- <div class="row"><button id="gen">Nuova cartella</button><button id="clr">Ripristina cartella</button></div>
+ <div id="cds"></div>
+ <div class="row"><button id="add">＋ Cartella (1/3)</button><button id="clr">Ripristina</button><button id="gen">Nuove cartelle</button></div>
 </section>
 
 <script>
-const NAMES={2:'Ambo',3:'Terna',4:'Quaterna',5:'Cinquina',15:'Tombola'};
+const NAMES={2:'Ambo',3:'Terno',4:'Quaterna',5:'Cinquina',15:'Tombola'};
 const $=id=>document.getElementById(id);
-let S={ext:[],claims:{},hl:{},card:null,marks:[],cclaims:{},chl:{},snd:true};
-try{const t=localStorage.getItem('tombola2');if(t)S=Object.assign(S,JSON.parse(t))}catch(e){}
-function save(){try{localStorage.setItem('tombola2',JSON.stringify(S))}catch(e){}}
-const lg=[2,3,4,5,15].map(k=>`<span class="chip p${k}" data-k="${k}">${NAMES[k]}</span>`).join('');
-$('lg1').innerHTML=lg;$('lg2').innerHTML=lg;
+let S={ext:[],claims:{},hl:{},cards:[],snd:true};
+try{const t=localStorage.getItem('tombola3');if(t)S=Object.assign(S,JSON.parse(t))}catch(e){}
+function save(){try{localStorage.setItem('tombola3',JSON.stringify(S))}catch(e){}}
+const chipsHtml=(cl)=>[2,3,4,5,15].map(k=>`<span class="chip p${k} ${cl&&cl[k]?'got':''}" data-k="${k}">${NAMES[k]}</span>`).join('');
 
-function tab(n){$('v1').classList.toggle('hid',n!=1);$('v2').classList.toggle('hid',n!=2);$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2)}
+function tab(n){
+  $('v1').classList.toggle('hid',n!=1);$('v2').classList.toggle('hid',n!=2);
+  $('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2);
+  document.body.classList.toggle('t2',n==2);
+}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
 
 // ---- Suoni (generati dal browser, nessun file esterno)
-let ac=null,seq=0;
+let ac=null,seq=0,busy=false;
 function ctx(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();return ac}
 function tone(f,t0,d,type,g){
   const a=ctx();if(!a)return;
@@ -93,23 +101,28 @@ function say(txt,cb){
 function prizeSound(prizes,my){
   fanfare();setTimeout(()=>{if(my===seq)say(prizes.join(' e '))},1000);
 }
+// finché la voce non ha finito di dire il numero, "Estrai" resta disattivato
+function setBusy(b){busy=b;$('ex').disabled=b||S.ext.length>=90}
 function announce(n,prizes){
   if(!S.snd)return;
-  const my=++seq;tinkle();
-  setTimeout(()=>{if(my!==seq)return;say(String(n),()=>{if(my===seq&&prizes.length)prizeSound(prizes,my)})},850);
+  const my=++seq;setBusy(true);tinkle();
+  setTimeout(()=>{
+    if(my!==seq)return;
+    say(String(n),()=>{setBusy(false);if(my===seq&&prizes.length)prizeSound(prizes,my)});
+  },850);
 }
 function updSnd(){$('snd').textContent=S.snd?'🔊 Suoni':'🔇 Muto'}
 $('snd').onclick=()=>{
   S.snd=!S.snd;updSnd();save();
   if(S.snd){tone(880,0,.15,'sine',.12);tone(1320,.1,.2,'sine',.12)}
-  else{seq++;try{speechSynthesis.cancel()}catch(e){}}
+  else{seq++;setBusy(false);try{speechSynthesis.cancel()}catch(e){}}
 };
 updSnd();
 
-// Ogni premio si assegna solo la prima volta: salva i numeri che lo hanno ottenuto
+// Ogni premio si assegna solo la prima volta
 function claim(groups,isOn,claims){
-  const nw=[],hl={};
-  const add=(l,nums)=>{claims[l]={nums:nums.slice()};nw.push(NAMES[l]);nums.forEach(n=>{hl[n]=Math.max(hl[n]||0,l)})};
+  const nw=[],hl={},lv=[];
+  const add=(l,nums)=>{claims[l]={nums:nums.slice()};nw.push(NAMES[l]);lv.push(l);nums.forEach(n=>{hl[n]=Math.max(hl[n]||0,l)})};
   groups.forEach(rows=>{
     rows.forEach(r=>{
       const on=r.filter(n=>n&&isOn(n));
@@ -118,16 +131,11 @@ function claim(groups,isOn,claims){
     const all=[].concat(...rows).filter(n=>n);
     if(!claims[15]&&all.length&&all.every(isOn))add(15,all);
   });
-  return {nw,hl};
+  return {nw,hl,lv};
 }
-function colors(claims,isOn){
-  const o={};
-  [2,3,4,5,15].forEach(l=>{const c=claims[l];if(c)c.nums.forEach(n=>{if(isOn(n))o[n]=l})});
-  return o;
-}
-function chips(el,claims){el.querySelectorAll('.chip').forEach(c=>c.classList.toggle('got',!!claims[c.dataset.k]))}
 
-// ---- Estrazione
+// ---- Tabellone
+$('lg1').innerHTML=chipsHtml({});
 const blocks=[];
 for(let b=0;b<6;b++){const rows=[];for(let r=0;r<3;r++)rows.push([0,1,2,3,4].map(i=>b*15+r*5+i+1));blocks.push(rows)}
 const isExt=n=>S.ext.includes(n);
@@ -135,20 +143,21 @@ function drawBoard(){
   const col=S.hl||{};
   $('bd').innerHTML=blocks.map(rows=>'<div class="blk">'+[].concat(...rows).map(n=>
     `<div class="c ${isExt(n)?'x':''} ${col[n]?'p'+col[n]:''}">${n}</div>`).join('')+'</div>').join('');
-  chips($('lg1'),S.claims);
+  $('lg1').innerHTML=chipsHtml(S.claims);
   const last=S.ext[S.ext.length-1];
   $('ln').textContent=last||'–';
   $('pv').textContent='Estratti '+S.ext.length+'/90'+(S.ext.length>1?' · Ultimi numeri: '+S.ext.slice(-6,-1).reverse().join(', '):'');
-  $('ex').disabled=S.ext.length>=90;
+  $('ex').disabled=busy||S.ext.length>=90;
 }
 $('ex').onclick=()=>{
+  if(busy)return;
   const rest=[];for(let i=1;i<=90;i++)if(!isExt(i))rest.push(i);
   if(!rest.length)return;
   S.ext.push(rest[Math.floor(Math.random()*rest.length)]);
   const r=claim(blocks,isExt,S.claims);S.hl=r.hl;const nw=r.nw;
   $('mg').textContent=nw.length?nw.join(' e ')+'!':'';
-  announce(S.ext[S.ext.length-1],nw);
   drawBoard();save();
+  announce(S.ext[S.ext.length-1],nw);
 };
 // conferma sullo stesso tasto (senza popup); se non c'è nulla da perdere agisce subito
 function ask(id,label,fn,needs){
@@ -160,9 +169,9 @@ function ask(id,label,fn,needs){
     t=setTimeout(()=>{t=null;b.textContent=label;b.classList.remove('on')},3000);
   };
 }
-ask('rs','Ripristina tabellone',()=>{S.ext=[];S.claims={};S.hl={};$('mg').textContent='';drawBoard();save()},()=>S.ext.length>0);
+ask('rs','Ripristina tabellone',()=>{seq++;setBusy(false);try{speechSynthesis.cancel()}catch(e){}S.ext=[];S.claims={};S.hl={};$('mg').textContent='';drawBoard();save()},()=>S.ext.length>0);
 
-// ---- Cartella
+// ---- Cartelle (fino a 3)
 function genCard(){
   for(let t=0;t<1000;t++){
     const cnt=Array(9).fill(1);let extra=6;
@@ -187,26 +196,36 @@ function genCard(){
     return card;
   }
 }
-const isMk=n=>S.marks.includes(n);
-function drawCard(){
-  if(!S.card){$('cd').innerHTML='<div style="grid-column:1/-1;padding:16px;text-align:center">Premi «Nuova cartella» per generarne una.</div>';chips($('lg2'),{});return}
-  const col={};Object.keys(S.chl||{}).forEach(n=>{if(isMk(+n))col[n]=S.chl[n]});
-  $('cd').innerHTML=S.card.map(r=>r.map(n=>{
-    if(!n)return '<div class="c e"></div>';
-    const m=isMk(n);
-    return `<div class="c ${col[n]?'p'+col[n]:''}" style="${m&&!col[n]?'background:#aaa;font-weight:bold':''}" data-n="${n}">${n}</div>`}).join('')).join('');
-  chips($('lg2'),S.cclaims);
+const newCard=()=>({c:genCard(),marks:[],claims:{},hl:{},lv:[]});
+function drawCards(){
+  $('cds').innerHTML=S.cards.map((k,i)=>{
+    const cells=k.c.map(r=>r.map(n=>{
+      if(!n)return '<div class="c e"></div>';
+      const m=k.marks.includes(n),l=m?k.hl[n]:0;
+      return `<div class="c ${l?'p'+l:''}" style="${m&&!l?'background:#aaa;font-weight:bold':''}" data-n="${n}">${n}</div>`}).join('')).join('');
+    return `<div class="cw"><div class="legend">${chipsHtml(k.claims)}</div><div class="card" data-i="${i}">${cells}</div></div>`;
+  }).join('');
+  $('add').textContent='＋ Cartella ('+S.cards.length+'/3)';
+  $('add').disabled=S.cards.length>=3;
 }
-$('cd').onclick=e=>{
-  const n=+e.target.dataset.n;if(!n)return;
-  const i=S.marks.indexOf(n);i<0?S.marks.push(n):S.marks.splice(i,1);
-  const r=claim([S.card],isMk,S.cclaims);S.chl=r.hl;const nw=r.nw;
-  $('mg2').textContent=nw.length?nw.join(' e ')+'!':'';
-  if(nw.length&&S.snd)prizeSound(nw,++seq);
-  drawCard();save();
+$('cds').onclick=e=>{
+  const n=+e.target.dataset.n,w=e.target.closest('.card');if(!n||!w)return;
+  const k=S.cards[+w.dataset.i],idx=k.marks.indexOf(n);
+  if(idx>=0){
+    k.marks.splice(idx,1);
+    if(k.hl[n]){ // tolta una casella colorata: il premio ottenuto in quel turno si annulla
+      k.lv.forEach(l=>delete k.claims[l]);k.hl={};k.lv=[];
+      drawCards();save();return;
+    }
+  }else k.marks.push(n);
+  const r=claim([k.c],x=>k.marks.includes(x),k.claims);k.hl=r.hl;k.lv=r.lv;
+  if(r.nw.length&&S.snd)prizeSound(r.nw,seq);
+  drawCards();save();
 };
-ask('gen','Nuova cartella',()=>{S.card=genCard();S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()},()=>!!S.card);
-ask('clr','Ripristina cartella',()=>{S.marks=[];S.cclaims={};S.chl={};$('mg2').textContent='';drawCard();save()},()=>S.marks.length>0);
+$('add').onclick=()=>{if(S.cards.length<3){S.cards.push(newCard());drawCards();save()}};
+ask('clr','Ripristina',()=>{S.cards.forEach(k=>{k.marks=[];k.claims={};k.hl={};k.lv=[]});drawCards();save()},()=>S.cards.some(k=>k.marks.length));
+ask('gen','Nuove cartelle',()=>{S.cards=[newCard()];drawCards();save()},()=>S.cards.length>1||S.cards.some(k=>k.marks.length));
 
-drawBoard();drawCard();
+if(!S.cards.length)S.cards=[newCard()];
+drawBoard();drawCards();
 </script></body></html>
